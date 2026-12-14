@@ -90,6 +90,8 @@ button{font:inherit;cursor:pointer}
 .stats{display:flex;gap:22px;flex-wrap:wrap;color:var(--mute);font-size:14px}
 .stats b{display:block;font:800 24px Rubik,sans-serif;color:var(--ink)}
 .spacer{flex:1}
+.shake{animation:shake .35s;border-color:var(--flag)!important}
+@keyframes shake{20%,60%{transform:translateX(-6px)}40%,80%{transform:translateX(6px)}}
 .lvl{margin:0;align-self:flex-start;background:var(--soft);border-radius:999px;padding:6px 14px;font-size:14px}
 .lvl b{color:var(--flag)}
 .hard{display:inline-block;align-self:flex-start;margin-top:18px;background:var(--flag);color:#fff;border-radius:999px;padding:3px 12px;font-size:13px;font-weight:700}
@@ -149,7 +151,7 @@ button{font:inherit;cursor:pointer}
     <div class="steps">
       <div><h3>Read the hole</h3><p>Each hole is one golf prompt, like "name a famous course" or "name a shot type." The daily round has seven holes, and it's the same for everyone that day.</p></div>
       <div><h3>Go for the rare one</h3><p>Any correct answer counts, but rarely-given answers score far more. Small typos are forgiven, and last names work for golfers.</p></div>
-      <div><h3>Use your mulligan</h3><p>Each round you get one mulligan: if an answer isn't on the card, you can try again once. After that, a miss is out of bounds for zero.</p></div>
+      <div><h3>Keep swinging</h3><p>Wrong answers never count against you. If an answer isn't on the card, just try another, as many times as you like. The only way to score zero is to run out of time.</p></div>
     </div>
   </div>
 </section>
@@ -1069,7 +1071,7 @@ function home(){
   G.innerHTML=`<div class="top"><span>Daily round #${dayNo}</span><span>Streak ${S.streak&&S.last>=yest?S.streak:0}</span></div>
   <div class="home"><p class="big" style="margin:18px 0 4px">Tee off.</p>
   ${DAY?`<p class="lvl"><b>${esc(DAY.level||'Today')}</b> · ${DAY.hard} of 7 holes are hard · ${DAY.answers.toLocaleString()} answers on today's card</p>`:''}
-  <p style="margin:0;color:var(--mute)">Seven holes of golf trivia, 25 seconds a hole, one mulligan. Each hole moves you to a deeper course, from your local muni to Augusta National.</p>
+  <p style="margin:0;color:var(--mute)">Seven holes of golf trivia, 25 seconds a hole, unlimited guesses. Each hole moves you to a deeper course, from your local muni to Augusta National.</p>
   <div class="spacer"></div>
   <button class="btn" id="bd">${done?'See today\'s scorecard':'Play the daily round'}</button>
   <button class="btn alt" id="bu">Play unlimited</button></div>
@@ -1085,18 +1087,24 @@ function start(mode){
 function pips(){return `<div class="pips">${R.holes.map((_,k)=>`<i class="pip ${k<R.i||(k===R.i&&R.cards[k])?'on':''}"></i>`).join('')}</div>`}
 function hole(msg){
   const pr=P[R.holes[R.i]];
-  if(!R.deadline)R.deadline=Date.now()+LIMIT;
+  if(!R.deadline){R.deadline=Date.now()+LIMIT;R.tries=0}
   setCourse(R.i,`Hole ${R.i+1} · ${COURSES[R.i]}`);
   G.innerHTML=`<div class="top"><span>${R.mode==='daily'?'Daily #'+dayNo:'Unlimited'} · Hole ${R.i+1} of 7</span>${pips()}</div>
   <div class="clock"><div class="timer"><i id="tb"></i></div><span><span id="ts">25</span>s</span></div>
   ${pr.hard?'<span class="hard">Hard hole</span>':''}<h2 class="q">${esc(pr.q)}</h2>
   <form class="row" id="f"><input class="inp" id="g" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="Your answer" placeholder="Your answer"><button class="btn">Swing</button></form>
-  <div class="note" id="n">${msg||`Mulligans left: ${R.mull}`}</div>`;
+  <div class="note" id="n">${msg||'Only correct answers count. Keep guessing until the clock runs out.'}</div>`;
   const inp=G.querySelector('#g');inp.focus({preventScroll:true});
   clearInterval(tmr);tmr=setInterval(clock,100);clock();toCard();
   G.querySelector('#f').onsubmit=e=>{e.preventDefault();const v=inp.value.trim();if(!v)return;
     const m=match(pr,v);
-    if(!m&&R.mull>0){R.mull--;hole(`<span class="warn">"${esc(v)}" isn't on the card. Mulligan used, keep going.</span>`);return}
+    if(!m){
+      R.tries=(R.tries||0)+1;
+      const n=G.querySelector('#n');
+      n.innerHTML=`<span class="warn">"${esc(v)}" isn't on the card. Try again.</span>${R.tries>1?` <span style="color:var(--mute)">(${R.tries} misses)</span>`:''}`;
+      inp.value='';inp.classList.remove('shake');void inp.offsetWidth;inp.classList.add('shake');inp.focus({preventScroll:true});
+      return;
+    }
     clearInterval(tmr);
     R.cards[R.i]={guess:v,ans:m?m.x.n:null,p:m?m.x.p:null,fixed:m?m.fixed:false};result();
   };
