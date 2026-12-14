@@ -1080,7 +1080,20 @@ function home(){
   G.querySelector('#bd').onclick=()=>done?end(S.daily.cards,'daily',S.daily.holes):start('daily');
   G.querySelector('#bu').onclick=()=>start('unlimited');
 }
+// Visitor counting (GoatCounter, dashboard: seankr08.goatcounter.com).
+// Our own few lines instead of GoatCounter's script, so the page only runs code from this repository.
+// Sends no cookies and no personal data; only counts on deeprough.app, never on test copies or the Claude link.
+function gc(path,title,isEvent){
+  try{
+    if(!/(^|\.)deeprough\.app$/.test(location.hostname))return;
+    const q=new URLSearchParams({p:path,t:title||document.title,rnd:Math.random().toString(36).slice(2)});
+    if(isEvent)q.set('e','true');else{if(document.referrer)q.set('r',document.referrer);q.set('s',[screen.width,screen.height,devicePixelRatio||1].join(','))}
+    new Image().src='https://seankr08.goatcounter.com/count?'+q.toString();
+  }catch(e){}
+}
+gc(location.pathname||'/');
 function start(mode){
+  gc(mode+'-round-started',(mode==='daily'?'Daily':'Unlimited')+' round started',true);
   R={mode,holes:mode==='daily'?dailyHoles():pick(Math.random),i:0,mull:1,cards:[],deadline:0};
   hole();
 }
@@ -1131,6 +1144,7 @@ function result(){
   b.onclick=()=>{if(R.i<6){R.i++;R.deadline=0;hole()}else finish()};
 }
 function finish(){
+  gc(R.mode+'-round-finished',(R.mode==='daily'?'Daily':'Unlimited')+' round finished',true);
   const score=R.cards.reduce((s,c,k)=>s+(c.ans?tierOf(P[R.holes[k]],c.ans).pts:0),0);
   S.played=(S.played||0)+1;S.best=Math.max(S.best||0,score);S.aces=(S.aces||0)+R.cards.filter((c,k)=>c.ans&&tierOf(P[R.holes[k]],c.ans).pts===100).length;
   if(R.mode==='daily'){S.streak=S.last===today?(S.streak||1):S.last===yest?(S.streak||0)+1:1;S.last=today;S.daily={date:today,cards:R.cards,holes:R.holes}}
