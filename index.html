@@ -1,0 +1,1191 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Deep Rough</title>
+<meta name="claude:search" content="Deep Rough is a golf trivia game in the style of a daily category quiz, where obvious answers score a bogey and rare correct answers score an eagle or a hole-in-one. Players answer seven golf prompts a day, with the last three holes harder, or play unlimited rounds, see how popular each answer was, and finish on a golf-style scorecard that shows what percent of players they beat. Each hole has a 25-second shot clock and forgiving autocorrect, and a pixel-art golf swing after each answer, from a putt for common answers to a long drive or hole-in-one for rare ones, over a pixel-art golf course backdrop that changes every hole and ends at Augusta.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Rubik:wght@600;800&family=Inter:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light;--bg:#ffffff;--ink:#12241a;--mute:#55665b;--card:#ffffff;--line:#d9e4dc;--green:#1d6b38;--deep:#0f3d22;--sand:#ecd9a0;--flag:#e2372b;--soft:#eef5ef}
+@supports (color:light-dark(#000,#fff)){:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0b1810);--ink:light-dark(#12241a,#e8f1ea);--mute:light-dark(#55665b,#9fb3a5);--card:light-dark(#ffffff,#122319);--line:light-dark(#d9e4dc,#25402e);--green:#1d6b38;--deep:#0f3d22;--sand:#ecd9a0;--flag:#e2372b;--soft:light-dark(#eef5ef,#16291d)}}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:Rubik,Inter,sans-serif;line-height:1.05;margin:0}
+button{font:inherit;cursor:pointer}
+:focus-visible{outline:3px solid var(--flag);outline-offset:2px}
+.wrap{max-width:1240px;margin:0 auto;padding:0 20px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+.hero{background:#1d6b38;color:#fff;position:relative;overflow:hidden;min-height:640px}
+.bg{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:top;transform:scaleX(-1);image-rendering:pixelated;transition:opacity .7s;z-index:0}
+.hero .wrap{position:relative;z-index:1}
+.intro{background:rgba(8,26,15,.74);border-radius:18px;padding:20px 22px}
+.now{display:inline-block;margin-top:16px;background:#ecd9a0;color:#12241a;border-radius:999px;padding:6px 14px;font-weight:700;font-size:14px}
+.depth{list-style:none;padding:0;margin:12px 0 0;display:flex;flex-wrap:wrap;gap:6px;font-size:13px}
+.depth li{display:flex;gap:6px;align-items:center;opacity:.6;background:rgba(255,255,255,.1);border-radius:999px;padding:3px 10px}
+.depth li i{width:10px;height:10px;border-radius:2px;background:#fff;flex:none}
+.depth li.on{opacity:1;font-weight:700}.depth li.on i{background:#ecd9a0}
+.depth li.done{opacity:.85}.depth li.done i{background:#7fd36e}
+.nav{display:flex;align-items:center;justify-content:space-between;padding:16px 0;gap:12px;flex-wrap:wrap}
+.logo{font:800 22px Rubik,sans-serif;display:flex;align-items:center;gap:10px}
+.logo svg{width:30px;height:30px}
+.nav a{color:#fff;text-decoration:none;font-weight:600;opacity:.9;margin-left:18px}
+.hgrid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.15fr);gap:32px;align-items:start;padding:12px 0 56px;position:relative;z-index:1}
+.hero h1{font-size:clamp(32px,4.4vw,46px);font-weight:800}
+.hero p.lede{font-size:16px;max-width:30em;opacity:.95;margin:10px 0 0}
+@media(max-width:860px){.hgrid{grid-template-columns:minmax(0,1fr);gap:16px;padding-top:4px}.hgrid .game{order:1}.hgrid .intro{order:2}}
+</style>
+<header class="hero">
+  <canvas class="bg" id="bgA" width="192" height="108" aria-hidden="true"></canvas>
+  <canvas class="bg" id="bgB" width="192" height="108" aria-hidden="true" style="opacity:0"></canvas>
+  <div class="wrap">
+    <nav class="nav">
+      <div class="logo"><svg viewBox="0 0 40 40"><circle cx="20" cy="20" r="17" fill="#fff"/><g fill="#cfd8d2"><circle cx="13" cy="13" r="2"/><circle cx="21" cy="10" r="2"/><circle cx="28" cy="15" r="2"/><circle cx="12" cy="22" r="2"/><circle cx="27" cy="25" r="2"/><circle cx="19" cy="29" r="2"/></g></svg>Deep Rough</div>
+      <div><a href="#how">How to play</a><a href="#tiers">Scoring</a></div>
+    </nav>
+    <div class="hgrid">
+      <div class="intro">
+        <h1>The obvious answer is a bogey.</h1>
+        <p class="lede">Seven golf prompts, 25 seconds each. Rarer answers score more, and every hole takes you to a deeper course, ending at Augusta.</p>
+        <span class="now" id="now">Clubhouse · ready to tee off</span>
+        <ol class="depth" id="depth"></ol>
+      </div>
+
+<style>
+.game{background:var(--card);color:var(--ink);border-radius:22px;padding:26px;box-shadow:0 24px 60px rgba(0,0,0,.28);min-height:430px;display:flex;flex-direction:column}
+.top{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;font-weight:600;color:var(--mute);font-size:14px}
+.pips{display:flex;gap:6px}.pip{width:12px;height:12px;border-radius:50%;background:var(--line)}.pip.on{background:var(--green)}
+.q{font:800 clamp(24px,3.2vw,32px)/1.12 Rubik,sans-serif;margin:22px 0 18px}
+.row{display:flex;gap:10px;flex-wrap:wrap}
+.inp{flex:1 1 220px;font-size:17px;padding:14px 16px;border-radius:12px;border:2px solid var(--line);background:var(--bg);color:var(--ink)}
+.inp:focus{border-color:var(--green);outline:none}
+.btn{background:var(--green);color:#fff;border:0;border-radius:12px;padding:14px 22px;font-weight:700;min-height:48px}
+.btn:hover{background:var(--deep)}
+.btn.alt{background:transparent;color:var(--ink);border:2px solid var(--line)}
+.btn.red{background:var(--flag)}
+.note{font-size:14px;color:var(--mute);margin-top:12px;min-height:22px}
+.warn{color:var(--flag);font-weight:600}
+.chip{display:inline-block;border-radius:999px;padding:6px 14px;font-weight:700;color:#fff;font-size:15px}
+.res h3{font-size:30px;margin:14px 0 6px}
+.bars{margin:16px 0;display:grid;gap:7px}
+.bar{display:grid;grid-template-columns:minmax(0,1fr) 54px;gap:10px;align-items:center;font-size:14px}
+.bar .t{position:relative;background:var(--soft);border-radius:8px;padding:6px 10px;overflow:hidden}
+.bar .f{position:absolute;inset:0 auto 0 0;background:var(--line);border-radius:8px}
+.bar .t span{position:relative}
+.bar.me .t{outline:2px solid var(--flag)}.bar.me .f{background:#f4b3ad}
+.bar .p{text-align:right;color:var(--mute);font-variant-numeric:tabular-nums}
+.home{display:grid;gap:14px;margin-top:8px}
+.home .big{font:800 26px Rubik,sans-serif}
+.card{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:6px;margin:16px 0}
+.cell{border-radius:10px;padding:8px 2px;text-align:center;color:#fff;font-weight:700;font-size:13px}
+.cell b{display:block;font-size:17px}
+.total{font:800 56px Rubik,sans-serif;color:var(--green)}
+.stats{display:flex;gap:22px;flex-wrap:wrap;color:var(--mute);font-size:14px}
+.stats b{display:block;font:800 24px Rubik,sans-serif;color:var(--ink)}
+.spacer{flex:1}
+.lvl{margin:0;align-self:flex-start;background:var(--soft);border-radius:999px;padding:6px 14px;font-size:14px}
+.lvl b{color:var(--flag)}
+.hard{display:inline-block;align-self:flex-start;margin-top:18px;background:var(--flag);color:#fff;border-radius:999px;padding:3px 12px;font-size:13px;font-weight:700}
+.hard+.q{margin-top:10px}
+.sc{margin-top:14px;background:#fffbea;color:#1b2a20;border:2px solid #1d6b38;border-radius:12px;padding:10px 10px 8px}
+.sc table{width:100%;min-width:520px;border-collapse:collapse;font-size:12px;table-layout:fixed}
+.sch{display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;font:700 15px Rubik,sans-serif;color:#1d6b38;padding:0 2px 8px}
+.sch span+span{font:400 12px Inter,sans-serif;color:#5a6b5f}
+.sc th,.sc td{border:1px solid #b9cdbd;padding:5px 3px;text-align:center;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.sc th:first-child{width:62px;text-align:left;background:#e8f1e3}
+.sc .hn th{background:#1d6b38;color:#fff;font-weight:700}
+.sc .cs td{color:#5a6b5f;font-size:11px}
+.sc .an td{font-weight:600}
+.sc .mk td{height:46px}
+.sc .tot{font:800 22px Rubik,sans-serif;color:#1d6b38;background:#e8f1e3}
+.m{display:inline-grid;place-items:center;width:30px;height:30px;font-weight:700;font-size:12px;border:2px solid transparent}
+.m.bird{border-color:#2e9b52;border-radius:50%}
+.m.eag{border-color:#2b7bd1;border-radius:50%;outline:2px solid #2b7bd1;outline-offset:2px;width:26px;height:26px}
+.m.ace{background:#e2372b;color:#fff;border-radius:50%}
+.m.bog{border-color:#8d978f}
+.m.ob{border-color:#3b4a40;outline:2px solid #3b4a40;outline-offset:2px;width:26px;height:26px}
+.leg{display:flex;flex-wrap:wrap;gap:12px;margin-top:8px;font-size:12px;color:#5a6b5f}
+.leg span{display:flex;align-items:center;gap:6px}.leg .m{width:14px;height:14px;outline-offset:1px}
+.beat{display:flex;align-items:center;gap:16px;margin-top:18px}
+.ring{--p:50;width:84px;height:84px;flex:none;border-radius:50%;display:grid;place-items:center;background:conic-gradient(var(--flag) calc(var(--p)*1%),var(--soft) 0)}
+.ring b{display:grid;place-items:center;width:64px;height:64px;border-radius:50%;background:var(--card);font:800 18px Rubik,sans-serif}
+.bt{margin:0;font:800 22px/1.15 Rubik,sans-serif}
+.hist{display:flex;align-items:flex-end;gap:3px;height:70px;margin-top:14px}
+.hist i{flex:1;background:var(--line);border-radius:4px 4px 0 0}.hist i.me{background:var(--flag)}
+.hx{display:flex;justify-content:space-between;font-size:12px;color:var(--mute);margin-top:4px}
+.cam{display:block;width:100%;aspect-ratio:160/48;image-rendering:pixelated;border-radius:12px;margin-top:14px}
+.cap{margin:8px 0 0;font-weight:600;min-height:24px;color:var(--green)}
+.res h3{margin-top:6px}
+.clock{display:flex;align-items:center;gap:12px;margin-top:16px;font-weight:700;font-variant-numeric:tabular-nums}
+.timer{flex:1;height:12px;background:var(--soft);border-radius:99px;overflow:hidden}
+.timer i{display:block;height:100%;width:100%;background:var(--green);transition:width .1s linear}
+.clock.low .timer i{background:var(--flag)}.clock.low{color:var(--flag)}
+.fix{display:inline-block;margin-left:8px;font-size:13px;color:var(--mute)}
+</style>
+      <section class="game" id="game" aria-live="polite"><p class="q" style="margin-top:0">Loading the first tee…</p><p>If this message doesn't go away, you're seeing a preview that can't run the game. This happens when an HTML file is opened from Messages, Mail or the Files app on an iPhone. Open the game's web link in Safari or Chrome instead.</p></section>
+    </div>
+  </div>
+</header>
+
+<style>
+.band{padding:56px 0}
+.band h2{font-size:clamp(30px,4vw,42px);margin-bottom:18px}
+.steps{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:24px}
+.steps div{border-top:4px solid var(--green);padding-top:14px}
+.steps h3{font-size:21px;margin-bottom:6px}
+.steps p{margin:0;color:var(--mute)}
+@media(max-width:760px){.steps{grid-template-columns:minmax(0,1fr)}}
+</style>
+<section class="band" id="how">
+  <div class="wrap">
+    <h2>How to play</h2>
+    <div class="steps">
+      <div><h3>Read the hole</h3><p>Each hole is one golf prompt, like "name a famous course" or "name a shot type." The daily round has seven holes, and it's the same for everyone that day.</p></div>
+      <div><h3>Go for the rare one</h3><p>Any correct answer counts, but rarely-given answers score far more. Small typos are forgiven, and last names work for golfers.</p></div>
+      <div><h3>Use your mulligan</h3><p>Each round you get one mulligan: if an answer isn't on the card, you can try again once. After that, a miss is out of bounds for zero.</p></div>
+    </div>
+  </div>
+</section>
+
+<style>
+.tiers{background:var(--deep);color:#fff}
+.tl{display:grid;gap:10px;max-width:820px}
+.tr{display:grid;grid-template-columns:150px minmax(0,1fr) 70px;gap:14px;align-items:center}
+.tr .b{height:30px;border-radius:8px}
+.tr .n{font:600 17px Rubik,sans-serif}.tr .v{font-weight:700;text-align:right}
+.tiers small{display:block;margin-top:18px;opacity:.75}
+@media(max-width:520px){.tr{grid-template-columns:110px minmax(0,1fr) 54px}}
+</style>
+<section class="band tiers" id="tiers">
+  <div class="wrap">
+    <h2>Scoring: how deep your answer goes</h2>
+    <div class="tl" id="tierlist"></div>
+    <small>Each tier is a slice of that question's own answer pool, from the most common answers down to the most unique, so a long list doesn't make every answer an ace. The popularity figures are estimates, not real player data.</small>
+  </div>
+</section>
+
+<style>
+footer{background:var(--green);color:#fff;padding:22px 0;font-size:14px}
+footer .wrap{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap}
+</style>
+<footer><div class="wrap"><span>Deep Rough: a golf trivia prototype</span><span>New daily round at midnight, your time</span></div></footer>
+
+<script>
+{
+// Tiers are relative to each question: "depth" = share of all players whose answer was
+// as rare or rarer than yours. Only the deepest 2% of a question's answer pool is a hole-in-one.
+const T=[
+ {n:'Bogey',pts:10,max:1,c:'#8d978f',e:'⬜',d:'the answers most players give'},
+ {n:'Par',pts:30,max:.45,c:'#c9a24a',e:'🟨',d:'the next 25% of players'},
+ {n:'Birdie',pts:60,max:.2,c:'#2e9b52',e:'🟩',d:'the next 12%'},
+ {n:'Eagle',pts:85,max:.08,c:'#2b7bd1',e:'🟦',d:'the next 6%, and among the rarest 15% of answers'},
+ {n:'Hole-in-one',pts:100,max:.02,c:'#e2372b',e:'🟥',d:'only the deepest 2%, and among the rarest 5% of answers'}];
+const OOB={n:'Out of bounds',pts:0,c:'#3b4a40',e:'⬛'};
+const tierIdx=depth=>depth<=.02+1e-9?4:depth<=.08+1e-9?3:depth<=.2+1e-9?2:depth<=.45+1e-9?1:0;
+// tier for a card: look up the answer's precomputed tier on its question
+const tierOf=(pr,name)=>{const x=pr&&pr.list.find(y=>y.n===name);return x?T[x.t]:OOB};
+
+const P=[
+// NEW-QUESTIONS-GO-HERE (the nightly update adds new prompts directly below this line)
+{q:"Name a golf course in Scotland",hard:1,a:`St Andrews|30|old course|st andrews old course|saint andrews
+Carnoustie|12
+Muirfield|9
+Turnberry|9|trump turnberry
+Royal Troon|7|troon
+Gleneagles|6
+Kingsbarns|4
+Royal Dornoch|3|dornoch
+Prestwick|2
+North Berwick|2
+Loch Lomond|2
+Castle Stuart|1.5
+Trump International Aberdeen|1|trump aberdeen|menie
+Musselburgh|1|musselburgh links
+Cruden Bay|1
+Royal Aberdeen|0.8
+The Renaissance Club|0.8|renaissance club
+Gullane|0.8
+Western Gailes|0.5
+Dundonald Links|0.5|dundonald
+Nairn|0.5
+Machrihanish|0.4
+Crail|0.3
+Brora|0.3
+Askernish|0.1
+Machrie|0.1`},
+{q:"Name a famous golf course architect",hard:1,people:1,a:`Pete Dye|16|dye
+Alister MacKenzie|12|mackenzie|alistair mackenzie
+Jack Nicklaus|10|nicklaus
+Donald Ross|10
+Tom Fazio|6|fazio
+Robert Trent Jones|6|rtj|robert trent jones sr
+Old Tom Morris|5|tom morris
+Tom Doak|4|doak
+Bill Coore|3|coore|coore and crenshaw
+Gil Hanse|3|hanse
+A.W. Tillinghast|3|tillinghast|aw tillinghast
+Tiger Woods|2|tgr design
+Rees Jones|2
+Arnold Palmer|2
+Greg Norman|1.5
+Gary Player|1.2
+Ben Crenshaw|1
+Harry Colt|1|colt
+Seth Raynor|1|raynor
+Charles Blair Macdonald|1|cb macdonald|macdonald
+Perry Maxwell|0.6
+George Thomas|0.5|george c thomas
+William Flynn|0.5|flynn
+Hugh Wilson|0.4
+George Crump|0.4|crump
+David McLay Kidd|0.4|mclay kidd
+Tom Weiskopf|0.3
+Mike Strantz|0.3|strantz
+Dick Wilson|0.2
+Desmond Muirhead|0.1`},
+{q:"Name a golf video game",a:`Wii Sports|22|wii sports golf|wii golf|wii sports resort
+Tiger Woods PGA Tour|16|tiger woods|tiger woods golf
+EA Sports PGA Tour|12|pga tour|ea pga tour|ea sports pga tour
+Mario Golf|12|mario golf super rush
+PGA Tour 2K|9|2k|pga 2k|pga tour 2k25|pga tour 2k23|pga tour 2k21|the golf club
+Golf With Your Friends|7
+Golden Tee|5|golden tee golf
+Hot Shots Golf|4|everybody's golf|everybodys golf
+Golf It|2
+Golf Story|2
+Links|1.5|links 386
+Rory McIlroy PGA Tour|1|rory mcilroy pga tour
+Kirby's Dream Course|1|kirbys dream course
+What the Golf|1
+Neo Turf Masters|0.5
+Mini Golf King|0.5
+Walkabout Mini Golf|0.8|walkabout
+Pangya|0.3
+Cursed to Golf|0.3
+Desert Golfing|0.3`},
+{q:"Name a golf rule or penalty term",a:`Out of Bounds|18|ob
+Mulligan|12
+Penalty Stroke|9|one stroke penalty|two stroke penalty|penalty
+Drop|8|free drop|taking a drop
+Lost Ball|7
+Unplayable Lie|6|unplayable
+Provisional Ball|5|provisional
+Gimme|5
+Stroke and Distance|4
+Relief|4|free relief
+Ground Under Repair|3|gur
+Water Hazard|3|penalty area|hazard
+Honors|2|honor
+Playing Through|2
+Casual Water|1.5|temporary water
+Lift Clean and Place|1.2|preferred lies|winter rules
+Embedded Ball|1|plugged lie
+Wrong Ball|1
+Grounding the Club|0.8|grounded club
+14 Club Rule|0.6|fourteen club rule|too many clubs
+Slow Play|0.6|pace of play
+Line of Play|0.4
+Nearest Point of Relief|0.4
+Ball at Rest Moved|0.3|ball moved
+Double Hit|0.3
+Loose Impediment|0.3|loose impediments
+Obstruction|0.3
+Play It As It Lies|0.5|play it as it lies`},
+{q:"Name a tournament Tiger Woods won on the PGA Tour",hard:1,a:`The Masters|30|masters
+US Open|10
+The Open Championship|9|the open|british open|open championship
+PGA Championship|8|pga
+The Players Championship|5|players|players championship
+Memorial Tournament|4|memorial|the memorial
+Arnold Palmer Invitational|4|bay hill|bay hill invitational
+Farmers Insurance Open|4|buick invitational|torrey pines|farmers
+Tour Championship|3
+Bridgestone Invitational|3|wgc bridgestone|nec invitational|firestone|wgc firestone
+ZOZO Championship|3|zozo
+WGC Match Play|2|accenture match play|match play
+WGC Doral|1.5|cadillac championship|wgc ca championship|doral|american express championship
+Pebble Beach Pro-Am|1.5|at&t pebble beach|pebble beach
+Byron Nelson|1|byron nelson classic
+Mercedes Championships|1|tournament of champions|mercedes
+BMW Championship|1
+Western Open|0.8
+Deutsche Bank Championship|0.8|deutsche bank
+Canadian Open|0.8|bell canadian open
+AT&T National|0.8|quicken loans national
+Buick Open|0.6
+Wachovia Championship|0.6|quail hollow|wells fargo
+Disney Classic|0.4|walt disney world classic|disney
+Las Vegas Invitational|0.3|las vegas`},
+{q:"Name a tournament Rory McIlroy has won",hard:1,a:`The Masters|28|masters
+The Players Championship|9|players|players championship
+US Open|8
+PGA Championship|8|pga
+The Open Championship|8|the open|british open|open championship
+Wells Fargo Championship|5|quail hollow|quail hollow championship|truist championship|wells fargo
+Tour Championship|5
+Pebble Beach Pro-Am|3|at&t pebble beach|pebble beach
+Canadian Open|3|rbc canadian open
+Zurich Classic|2|zurich
+Arnold Palmer Invitational|2|bay hill
+Honda Classic|1.5|honda
+CJ Cup|1.5
+BMW Championship|1
+Deutsche Bank Championship|1|deutsche bank
+Bridgestone Invitational|1|wgc bridgestone|firestone
+WGC Match Play|0.8|cadillac match play|match play
+DP World Tour Championship|0.8|dubai world championship
+Dubai Desert Classic|0.8|dubai
+WGC-HSBC Champions|0.6|hsbc champions|hsbc
+Irish Open|0.6
+Scottish Open|0.5|genesis scottish open
+BMW PGA Championship|0.4|wentworth
+Australian Open|0.4
+Hong Kong Open|0.3`},
+{q:"Name a tournament Scottie Scheffler has won",hard:1,a:`The Masters|30|masters
+PGA Championship|9|pga
+The Open Championship|9|the open|british open|open championship
+The Players Championship|9|players|players championship
+Tour Championship|6
+Phoenix Open|5|wm phoenix open
+Memorial Tournament|4|memorial|the memorial
+Olympic Gold|4|olympics|olympic games|paris olympics|gold medal
+Arnold Palmer Invitational|4|bay hill
+RBC Heritage|3|heritage
+Travelers Championship|2.5|travelers
+FedEx St. Jude Championship|2|st jude|fedex st jude
+The American Express|2|american express|amex
+Byron Nelson|2|cj cup byron nelson
+BMW Championship|1.5
+WGC Match Play|1.2|dell match play|match play
+Hero World Challenge|1|hero
+Procore Championship|0.8|procore
+Nationwide Children's Hospital Championship|0.2
+Evans Scholars Invitational|0.1`},
+{q:"Name a course that has hosted the U.S. Open",hard:1,a:`Pebble Beach|18|pebble
+Pinehurst|10|pinehurst no 2
+Oakmont|9
+Shinnecock Hills|8|shinnecock
+Winged Foot|6
+Torrey Pines|6
+Bethpage Black|5|bethpage
+Merion|3
+Olympic Club|3|olympic
+Chambers Bay|3
+Erin Hills|3
+The Country Club|2|brookline
+Baltusrol|2
+Oakland Hills|2
+Southern Hills|2
+Congressional|2
+Los Angeles Country Club|1.5|lacc|la country club
+Oak Hill|1.5
+Hazeltine|1
+Medinah|1
+Inverness|1|inverness club
+Cherry Hills|1
+Olympia Fields|0.6
+Riviera|0.5
+Newport Country Club|0.3|newport
+Myopia Hunt Club|0.2|myopia
+Interlachen|0.2
+Champions Golf Club|0.2
+Scioto|0.1
+Canterbury|0.1`},
+{q:"Name any player who has won the Masters",hard:1,people:1,a:`Tiger Woods|22|tiger
+Jack Nicklaus|14|jack|golden bear
+Rory McIlroy|9|rory
+Phil Mickelson|7|phil|lefty
+Scottie Scheffler|7|scottie
+Arnold Palmer|6|arnie
+Jordan Spieth|4
+Bubba Watson|3|bubba
+Jon Rahm|2.5
+Hideki Matsuyama|2.5|hideki
+Dustin Johnson|2|dj
+Sergio Garcia|2|sergio
+Nick Faldo|2
+Seve Ballesteros|2|seve
+Gary Player|2
+Adam Scott|1.5
+Ben Hogan|1.5
+Patrick Reed|1
+Fred Couples|1|freddie couples
+Zach Johnson|1
+Danny Willett|0.6
+Vijay Singh|0.6
+Tom Watson|0.6
+Sam Snead|0.6
+Charl Schwartzel|0.5
+Mike Weir|0.5
+Jose Maria Olazabal|0.5|olazabal|chema
+Bernhard Langer|0.5
+Ben Crenshaw|0.5
+Angel Cabrera|0.4
+Trevor Immelman|0.4
+Mark O'Meara|0.4
+Byron Nelson|0.4
+Gene Sarazen|0.4
+Raymond Floyd|0.3
+Craig Stadler|0.3
+Larry Mize|0.3
+Sandy Lyle|0.3
+Ian Woosnam|0.3
+Fuzzy Zoeller|0.3
+Billy Casper|0.2
+Horton Smith|0.2
+Jimmy Demaret|0.2
+Cary Middlecoff|0.2
+Gay Brewer|0.1
+Doug Ford|0.1
+Art Wall|0.1
+Jack Burke Jr|0.1
+Tommy Aaron|0.1
+Charles Coody|0.1
+George Archer|0.1
+Bob Goalby|0.1
+Craig Wood|0.1
+Claude Harmon|0.05
+Herman Keiser|0.05
+Ralph Guldahl|0.05
+Henry Picard|0.05`},
+{q:"Name a men's major champion from 2000 to 2024",people:1,a:`Tiger Woods|30|tiger
+Rory McIlroy|10|rory
+Phil Mickelson|9|phil|lefty
+Scottie Scheffler|8|scottie
+Brooks Koepka|6
+Jordan Spieth|6
+Jon Rahm|4
+Dustin Johnson|3|dj
+Bryson DeChambeau|3|bryson
+Xander Schauffele|2.5|xander
+Collin Morikawa|2
+Justin Thomas|2|jt
+Hideki Matsuyama|1.5|hideki
+Sergio Garcia|1.5|sergio
+Adam Scott|1.2
+Bubba Watson|1.1|bubba
+Padraig Harrington|1
+Ernie Els|1|ernie
+Vijay Singh|0.9|vijay
+Jason Day|0.8
+Patrick Reed|0.7
+Justin Rose|0.7
+Zach Johnson|0.6
+Henrik Stenson|0.5
+Shane Lowry|0.5
+Matt Fitzpatrick|0.5
+Cameron Smith|0.5|cam smith
+Wyndham Clark|0.4
+Jim Furyk|0.3
+Martin Kaymer|0.3
+Louis Oosthuizen|0.3
+Graeme McDowell|0.3|gmac
+Webb Simpson|0.3
+Gary Woodland|0.3
+Brian Harman|0.3
+David Duval|0.3
+Charl Schwartzel|0.2
+Francesco Molinari|0.2
+Retief Goosen|0.2
+Angel Cabrera|0.2
+Lucas Glover|0.2
+Stewart Cink|0.2
+Darren Clarke|0.2
+Keegan Bradley|0.2
+Mike Weir|0.2
+Jason Dufner|0.1
+Jimmy Walker|0.1
+Danny Willett|0.1
+Trevor Immelman|0.1
+Geoff Ogilvy|0.1
+Michael Campbell|0.1
+David Toms|0.1
+Y.E. Yang|0.1|ye yang|yang yong eun
+Rich Beem|0.05
+Shaun Micheel|0.05
+Ben Curtis|0.05
+Todd Hamilton|0.05`},
+{q:"Name a club you could carry in your bag",a:`Driver|26|1 wood|one wood
+Putter|22
+Pitching Wedge|7|pw
+Sand Wedge|7|sw
+7 Iron|6|seven iron|7i
+3 Wood|5|three wood|3w|fairway wood
+Wedge|4
+Iron|3
+Lob Wedge|3|lw|60 degree
+Hybrid|3|rescue|utility club
+9 Iron|2.5|nine iron|9i
+5 Iron|2|five iron|5i
+Gap Wedge|1.5|approach wedge|gw|aw
+8 Iron|1.5|eight iron|8i
+6 Iron|1.2|six iron|6i
+4 Iron|1|four iron|4i
+5 Wood|1|five wood|5w
+3 Iron|0.8|three iron|3i
+Driving Iron|0.5|utility iron
+7 Wood|0.4|seven wood
+2 Iron|0.3|two iron
+Chipper|0.3
+1 Iron|0.2|one iron
+Mini Driver|0.2`},
+{q:"Name a score you can make on a single hole",a:`Birdie|25
+Par|22
+Eagle|15
+Bogey|14
+Hole in One|12|ace
+Double Bogey|5|double
+Albatross|4|double eagle
+Triple Bogey|1.5|triple
+Condor|0.8
+Quadruple Bogey|0.4|quad|quad bogey
+Snowman|0.2
+Quintuple Bogey|0.05`},
+{q:"Name a golf equipment or gear brand",a:`Titleist|26
+Callaway|22
+TaylorMade|18|taylor made
+Ping|8
+Cobra|5|cobra golf
+Mizuno|3.5
+Srixon|2.5
+PXG|2|parsons xtreme golf
+Cleveland|2|cleveland golf
+Odyssey|1.5
+Scotty Cameron|1.5
+Wilson|1.5|wilson staff
+Bridgestone|1
+Nike|1|nike golf
+FootJoy|0.8|foot joy
+Vokey|0.6
+Honma|0.4
+Ben Hogan|0.4|hogan
+Bushnell|0.3
+Kirkland|0.3|kirkland signature
+Top Flite|0.3|topflite
+Pinnacle|0.3
+Tour Edge|0.3
+Bettinardi|0.2
+Adams|0.2|adams golf
+Vice|0.2|vice golf
+Garmin|0.2
+Miura|0.15
+MacGregor|0.15
+Snell|0.1
+LA Golf|0.1
+Sub 70|0.05
+Lynx|0.05
+Evnroll|0.05`},
+{q:"Name a famous golf course",a:`Augusta National|32|augusta|augusta national golf club
+Pebble Beach|18|pebble|pebble beach golf links
+St Andrews|12|old course|st andrews old course|saint andrews
+TPC Sawgrass|7|sawgrass
+Pinehurst|4|pinehurst no 2|pinehurst number 2
+Torrey Pines|3
+Bethpage Black|2.5|bethpage
+Oakmont|2
+Whistling Straits|1.5
+Carnoustie|1.5
+Shinnecock Hills|1.2|shinnecock
+Kiawah Island|1|ocean course
+Bandon Dunes|1|bandon
+Pine Valley|1
+Royal Portrush|0.8|portrush
+Cypress Point|0.8
+Winged Foot|0.8
+Turnberry|0.6
+Muirfield|0.6
+Merion|0.5
+Royal Troon|0.5|troon
+Riviera|0.5
+Royal Birkdale|0.4|birkdale
+Valhalla|0.4
+Royal Liverpool|0.3|hoylake
+Royal St George's|0.3|sandwich
+Oak Hill|0.3
+Baltusrol|0.3
+Southern Hills|0.3
+Medinah|0.3
+Hazeltine|0.3
+Olympic Club|0.3
+Chambers Bay|0.3
+Erin Hills|0.3
+Harbour Town|0.3|harbor town
+Muirfield Village|0.3
+Bay Hill|0.3
+Quail Hollow|0.3
+East Lake|0.2
+Royal Melbourne|0.2
+Royal County Down|0.2
+Ballybunion|0.1
+Cabot Cliffs|0.1
+Kingsbarns|0.1
+Shadow Creek|0.1
+Sand Valley|0.1
+Le Golf National|0.1
+Valderrama|0.1
+Marco Simone|0.05`},
+{q:"Name something in a golf bag besides clubs",a:`Golf Balls|22|balls|ball|golf ball
+Tees|22|tee
+Glove|14|golf glove
+Towel|9|golf towel
+Ball Marker|5|marker
+Divot Tool|5|divot repair tool|repair tool|pitch mark repair tool
+Rangefinder|4|range finder
+Umbrella|3
+Water Bottle|2.5|water
+Snacks|2|snack|granola bar
+Scorecard|1.5|score card
+Pencil|1.5
+Sunscreen|1.5|sunblock
+Rain Jacket|1|rain gear|rain suit
+Headcovers|1|headcover|head cover
+Hat|1|cap
+Sharpie|0.6
+Sunglasses|0.5
+Club Brush|0.5|brush|groove cleaner
+Alignment Sticks|0.4|alignment stick
+GPS|0.4|gps watch
+Phone|0.4
+Rule Book|0.3|rules book|rulebook
+Bandages|0.3|band aid|bandaid
+Hand Warmers|0.3
+Ball Retriever|0.3
+Bug Spray|0.3|insect repellent
+Wallet|0.2
+Keys|0.2
+Lip Balm|0.1|chapstick
+Spare Spikes|0.1|soft spikes
+Extra Socks|0.1|socks`},
+{q:"Name a feature you'd find on a golf course",a:`Bunker|18|sand trap|sand bunker|trap
+Green|14|putting green
+Fairway|14
+Rough|9
+Water Hazard|9|water|pond|lake|penalty area
+Tee Box|7|tee|teeing ground|tees
+Flagstick|5|flag|pin
+Hole|4|cup
+Fringe|2.5|apron|collar
+Dogleg|2
+Cart Path|2
+Out of Bounds|2|ob
+Trees|2|woods
+Clubhouse|1.5
+Driving Range|1.5|range
+Pot Bunker|0.8
+Island Green|0.8
+Ball Washer|0.6
+Yardage Marker|0.5|150 marker|yardage post
+Waste Area|0.4|waste bunker
+Bridge|0.4
+Practice Green|0.4
+Pro Shop|0.4
+Halfway House|0.3|snack bar
+Fescue|0.3
+19th Hole|0.3|bar
+Red Stakes|0.2|hazard stakes
+First Cut|0.2
+Burn|0.15
+Swale|0.1
+False Front|0.1
+Gallery Ropes|0.1
+Starter Hut|0.05`},
+{q:"Name a women's professional golfer, past or present",people:1,a:`Annika Sorenstam|18|annika
+Nelly Korda|16|nelly
+Lydia Ko|10
+Michelle Wie|8|michelle wie west
+Lexi Thompson|7|lexi
+Lorena Ochoa|5
+Babe Zaharias|4|babe didrikson zaharias|babe didrikson
+Nancy Lopez|3.5
+Se Ri Pak|3|seri pak
+Inbee Park|3
+Paula Creamer|2.5
+Rose Zhang|2.5
+Karrie Webb|2
+Jessica Korda|1.5
+Charley Hull|1.5
+Brooke Henderson|1.2
+Jin Young Ko|1
+Yani Tseng|1
+Stacy Lewis|1
+Juli Inkster|1
+Cristie Kerr|0.8
+Mickey Wright|0.8
+Kathy Whitworth|0.6
+Danielle Kang|0.6
+Patty Berg|0.5
+Lilia Vu|0.5
+Minjee Lee|0.5
+Laura Davies|0.5
+Natalie Gulbis|0.4
+Morgan Pressel|0.4
+Georgia Hall|0.3
+Atthaya Thitikul|0.3
+Ariya Jutanugarn|0.3
+Leona Maguire|0.3
+Hannah Green|0.2
+Celine Boutier|0.2`},
+{q:"Name a movie or show about golf",a:`Happy Gilmore|38
+Caddyshack|25
+Tin Cup|10
+The Legend of Bagger Vance|6|bagger vance
+The Greatest Game Ever Played|5
+Happy Gilmore 2|3
+Caddyshack II|1.5|caddyshack 2
+Bobby Jones Stroke of Genius|1|bobby jones
+The Phantom of the Open|1
+Full Swing|0.8
+Who's Your Caddy|0.8
+Seven Days in Utopia|0.6
+Tommy's Honour|0.4
+Pat and Mike|0.3
+Follow the Sun|0.2
+The Caddy|0.2
+Dead Solid Perfect|0.2
+The Short Game|0.2
+Banning|0.1`},
+{q:"Name a type of golf shot, good or bad",a:`Drive|16|tee shot|driver
+Putt|16|putting
+Chip|12|chip shot
+Slice|9
+Hook|7
+Pitch|6|pitch shot
+Draw|5
+Fade|5
+Flop Shot|4|flop
+Bunker Shot|3|sand shot|splash shot|explosion shot
+Shank|3|shanks|hosel rocket
+Punch Shot|2|punch|knockdown|knock down
+Bump and Run|2|bump n run|chip and run
+Layup|2|lay up
+Approach Shot|1.5|approach
+Stinger|1.2
+Topped Shot|1|top|topped|skull|skulled
+Fat Shot|0.8|fat|chunk|chunked|duff|duffed
+Thin Shot|0.6|thin|thinned|bladed
+Lag Putt|0.6|lag
+Push|0.5
+Pull|0.5
+Whiff|0.4|air shot|air ball
+Cut Shot|0.4|cut
+Tap In|0.4
+Snap Hook|0.3
+Worm Burner|0.3|wormburner
+Gimme|0.2
+Banana Ball|0.1`},
+{q:"Name a professional golf tournament or team event",a:`The Masters|30|masters
+US Open|15|us open championship|united states open
+The Open Championship|13|the open|british open|open championship
+PGA Championship|10|pga
+Ryder Cup|9
+The Players Championship|5|players|players championship
+Presidents Cup|2
+Tour Championship|2
+Phoenix Open|2|wm phoenix open|waste management open
+Solheim Cup|1.2
+US Amateur|1
+Memorial Tournament|1|memorial|the memorial
+Arnold Palmer Invitational|0.9|bay hill invitational
+Pebble Beach Pro-Am|0.8|at&t pebble beach
+Genesis Invitational|0.7|genesis
+LIV Golf|0.5|liv
+RBC Heritage|0.5|heritage
+Travelers Championship|0.5|travelers
+FedEx Cup|0.4|fedex cup playoffs|fedexcup
+Walker Cup|0.4
+Chevron Championship|0.4|kraft nabisco|ana inspiration
+US Women's Open|0.4
+BMW Championship|0.3
+FedEx St Jude|0.3|st jude
+Sony Open|0.3
+The Sentry|0.3|sentry|tournament of champions
+Women's British Open|0.3|aig women's open
+Women's PGA Championship|0.3|kpmg women's pga
+Olympic Golf|0.3|olympics
+Evian Championship|0.2|evian
+Canadian Open|0.2|rbc canadian open
+Scottish Open|0.2
+Colonial|0.2|charles schwab challenge
+Zurich Classic|0.2
+Cognizant Classic|0.2|honda classic
+Augusta National Women's Amateur|0.2
+DP World Tour Championship|0.1
+Par 3 Contest|0.1|masters par 3 contest`},
+{q:"Name a country that has hosted the Ryder Cup",a:`United States|55|usa|us|america|united states of america
+England|14
+Scotland|9
+Wales|5
+Ireland|5|republic of ireland
+Spain|4
+France|4
+Italy|4`}
+];
+
+const norm=s=>s.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/&/g,' and ').replace(/[^a-z0-9 ]/g,' ').replace(/\s+/g,' ').trim().replace(/^(the|a|an) /,'');
+const deS=s=>s.length>3?s.replace(/s$/,''):s;
+function prep(pr){
+  const raw=Array.isArray(pr.a)?pr.a.join('\n'):String(pr.a);
+  pr.list=raw.trim().split('\n').map(l=>{const [n,p,...al]=l.trim().split('|');return {n:String(n).trim(),p:+p||0.01,keys:[n,...al].map(norm).filter(Boolean)}}).filter(x=>x.n);
+  if(pr.people){
+    const cnt={};pr.list.forEach(x=>{const l=norm(x.n.split(' ').pop());cnt[l]=(cnt[l]||0)+1});
+    pr.list.forEach(x=>{const l=norm(x.n.split(' ').pop());if(cnt[l]===1&&l.length>2)x.keys.push(l)});
+  }
+  pr.list.sort((a,b)=>b.p-a.p);
+  const tot=pr.list.reduce((n,x)=>n+x.p,0)||1;let acc=0;
+  // ace also needs to be among the rarest 5% of answers on the card, eagle among the rarest 15%
+  const n=pr.list.length,aceCap=Math.max(1,Math.ceil(n*.05)),eagCap=Math.max(2,Math.ceil(n*.15));
+  for(let i=n-1;i>=0;i--){const x=pr.list[i],rarer=n-1-i;acc+=x.p;
+    let t=tierIdx(acc/tot);if(t===4&&rarer>=aceCap)t=3;if(t===3&&rarer>=eagCap)t=2;x.depth=acc/tot;x.t=t}
+  return pr;
+}
+P.forEach(prep);
+function lev(a,b){const m=a.length,n=b.length;let d=Array.from({length:n+1},(_,j)=>j);for(let i=1;i<=m;i++){let prev=d[0];d[0]=i;for(let j=1;j<=n;j++){const t=d[j];d[j]=Math.min(d[j]+1,d[j-1]+1,prev+(a[i-1]===b[j-1]?0:1));prev=t}}return d[n]}
+const nosp=s=>s.replace(/ /g,''),digits=s=>s.replace(/\D/g,'');
+function match(pr,guess){
+  const g=norm(guess);if(!g)return null;const gs=deS(g),gn=nosp(g),gd=digits(g);
+  for(const x of pr.list)for(const k of x.keys)if(k===g||nosp(k)===gn)return {x,fixed:false};
+  for(const x of pr.list)for(const k of x.keys)if(deS(k)===gs)return {x,fixed:false};
+  // autocorrect 1: close spelling of a whole answer (about 1 typo per 4 letters, max 3)
+  let best=null,bd=99;
+  for(const x of pr.list)for(const k of x.keys){
+    if(/\d/.test(k)&&digits(k)!==gd)continue;
+    const lim=Math.min(3,Math.max(g.length>=4?1:0,Math.floor(Math.max(k.length,g.length)*.25)));
+    if(!lim)continue;const d=Math.min(lev(g,k),lev(gn,nosp(k)));if(d<=lim&&d<bd){bd=d;best=x}
+  }
+  if(best)return {x:best,fixed:true};
+  // autocorrect 2: a misspelled single word of a longer answer, like a last name
+  if(g.length>=5&&!g.includes(' ')){const hits=pr.list.filter(x=>x.keys.some(k=>k.split(' ').some(w=>w.length>=5&&lev(w,g)<=(w.length>=8?2:1))));if(hits.length===1)return {x:hits[0],fixed:true}}
+  // autocorrect 3: an unfinished word that can only mean one answer
+  if(g.length>=4){const hits=pr.list.filter(x=>x.keys.some(k=>k.startsWith(g)||k.split(' ').some(w=>w.length>=5&&w.startsWith(g))));if(hits.length===1)return {x:hits[0],fixed:true}}
+  return null;
+}
+
+// storage
+const KEY='deeprough-v1';
+let S={};try{S=JSON.parse(localStorage.getItem(KEY))||{}}catch(e){}
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}};
+const dk=d=>`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
+const now=new Date(),today=dk(now),yest=dk(new Date(now.getFullYear(),now.getMonth(),now.getDate()-1));
+const dayNo=Math.floor((new Date(now.getFullYear(),now.getMonth(),now.getDate())-new Date(2026,11,1))/864e5)+1;
+function rng(seed){return()=>{seed|=0;seed=seed+0x6D2B79F5|0;let t=Math.imul(seed^seed>>>15,1|seed);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
+function pick(r){
+  const sh=a=>{for(let i=a.length-1;i>0;i--){const j=Math.floor(r()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a};
+  const idx=P.map((_,i)=>i);
+  return sh(idx.filter(i=>!P[i].hard)).slice(0,4).concat(sh(idx.filter(i=>P[i].hard)).slice(0,3));
+}
+// Featured daily lineups: date (YYYY-MM-DD, Chicago time) -> 7 question texts, 4 regular then 3 hard.
+const FEATURED={
+// FEATURED-DAYS (the nightly update adds one line per day directly below this line)
+};
+const SALT='dr9';let h=0;for(const c of SALT+today)h=Math.imul(h^c.charCodeAt(0),16777619);
+
+const G=document.getElementById('game');
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+let R=null;
+
+// ---------- pixel courses ----------
+const W=192,H=108;let tick=0;
+const COURSES=['Local muni','St Andrews','Pebble Beach','TPC Sawgrass','Pinehurst No. 2','Whistling Straits','Augusta National'];
+function kit(c){
+  const R=(x,y,w,h,col)=>{c.fillStyle=col;c.fillRect(Math.round(x),Math.round(y),Math.round(w),Math.round(h))};
+  const E=(cx,cy,rx,ry,col)=>{c.fillStyle=col;for(let y=-ry;y<=ry;y++){const w=Math.round(rx*Math.sqrt(Math.max(0,1-(y*y)/(ry*ry))));c.fillRect(Math.round(cx-w),Math.round(cy+y),2*w+1,1)}};
+  const sky=(cols,h)=>{const bh=h/cols.length;cols.forEach((col,i)=>R(0,i*bh,W,bh+1,col))};
+  const hill=(y0,amp,f,ph,col)=>{c.fillStyle=col;for(let x=0;x<W;x++){const y=Math.round(y0+amp*Math.sin(x*f+ph));c.fillRect(x,y,1,H-y)}};
+  const stripes=(y0,a,b)=>{for(let y=y0;y<H;y++){const o=(y>>1)%16;for(let x=-16;x<W;x+=16){R(x+o,y,8,1,a);R(x+o+8,y,8,1,b)}}};
+  const pine=(x,y,h,col,dk)=>{R(x,y-3,1,4,'#4a2f18');for(let i=0;i<h;i++){const w=Math.floor(i*.4);R(x-w,y-3-h+i,2*w+1,1,i%3===2?dk:col)}};
+  const tall=(x,y,h,col)=>{R(x,y-h,1,h,'#5b3a1f');for(let i=0;i<4;i++)E(x,y-h+i*3-2,3-(i%2),1,col)};
+  const round=(x,y,r,col,hi)=>{R(x,y-2,1,3,'#4a2f18');E(x,y-r-1,r,r,col);E(x-1,y-r-2,Math.max(1,r-2),Math.max(1,r-2),hi)};
+  const flag=(x,y,col)=>{R(x,y-12,1,12,'#f4f4f4');const w=tick%2;R(x+1,y-12,4,1,col);R(x+1,y-11,5+w,1,col);R(x+1,y-10,4-w,1,col);R(x-1,y,3,1,'#14201a')};
+  const clouds=(r,col='#ffffff')=>{for(let i=0;i<4;i++){const x=(r()*W+Math.floor(tick/2)*(i%2+1))%(W+30)-15,y=4+r()*14;E(x,y,7+(r()*5|0),2,col);E(x+4,y-2,4,2,col)}};
+  const shim=(inside,col,r,n=26)=>{for(let i=0;i<n*4&&n>0;i++){const x=(Math.floor(r()*W)+tick*(i%2?1:-1)+W)%W,y=Math.floor(r()*H);if(inside(x,y)){R(x,y,3,1,col);n--}}};
+  const palm=(x,y)=>{for(let i=0;i<13;i++)R(x+Math.floor(i*i/45),y-i,2,1,'#8a6a3a');const tx=x+3,ty=y-13;for(const [dx,dy] of [[-1,0],[1,0],[-1,1],[1,1],[0,-1]])for(let j=1;j<6;j++)R(tx+dx*j,ty+dy*Math.floor(j/2)+(dx?Math.floor(j*j/9):0),1,1,j%2?'#3f8f3f':'#2f7a33')};
+  return {R,E,sky,hill,stripes,pine,tall,round,flag,clouds,shim,palm};
+}
+const DRAW=[
+ (k,r)=>{ // local muni
+  k.sky(['#6cc0ee','#86ccf1','#a2d8f4'],44);k.clouds(r);
+  k.hill(40,3,.05,1,'#5c9f57');k.hill(46,2,.08,2,'#4c8c47');
+  for(let x=0;x<W;x+=7)k.round(x+r()*4,53,4+(r()*2|0),'#2f6e33','#3f8a42');
+  k.stripes(54,'#5cb257','#53a64f');
+  for(let y=54;y<H;y++)k.R(30+(y-54)*.9+Math.sin(y*.12)*4,y,4,1,'#cfc9ba');
+  k.E(128,84,12,4,'#ecd9a0');k.E(150,70,24,8,'#6cc760');k.E(150,70,20,6,'#82d873');k.flag(152,69,'#e2372b');
+  k.R(48,74,8,4,'#f2f2f2');k.R(47,71,10,1,'#2f6e33');k.R(48,72,1,2,'#888');k.R(55,72,1,2,'#888');k.R(49,78,2,1,'#222');k.R(54,78,2,1,'#222');
+ },
+ (k,r)=>{ // st andrews
+  k.sky(['#93a4b2','#a9b8c4','#bfcbd3'],46);k.clouds(r,'#e4e9ec');
+  for(let x=56;x<W;){const w=6+(r()*7|0),h=6+(r()*8|0);k.R(x,46-h,w,h,'#8f8576');k.R(x,44-h,w,2,'#4b4f57');for(let wx=x+2;wx<x+w-1;wx+=3)k.R(wx,49-h,1,1,'#d8cfa8');x+=w}
+  k.R(16,26,34,20,'#a39a88');k.R(14,24,38,3,'#4b4f57');k.R(30,15,7,10,'#a39a88');k.R(29,13,9,2,'#4b4f57');
+  for(let wy=29;wy<44;wy+=5)for(let wx=19;wx<48;wx+=5)k.R(wx,wy,2,2,'#5a5f66');
+  k.hill(46,1,.06,0,'#86a65a');k.stripes(54,'#7fa456','#88ad5e');
+  for(let i=0;i<16;i++){const x=r()*W,y=50+r()*8;k.E(x,y,3,1,'#4f6b33');k.E(x,y-1,2,1,'#d1b83c')}
+  for(let x=0;x<W;x++)k.R(x,64+Math.sin(x*.04)*2,1,3,'#5c86a0');
+  k.R(54,59,22,1,'#8a8274');k.R(54,60,22,2,'#b0a898');k.R(55,62,3,4,'#9a9284');k.R(72,62,3,4,'#9a9284');
+  for(const [x,y] of [[108,78],[122,86],[98,90]]){k.E(x,y-1,5,2,'#55743a');k.E(x,y,4,2,'#e8d6a0')}
+  k.E(150,74,22,7,'#93c26a');k.flag(150,73,'#e2372b');
+ },
+ (k,r)=>{ // pebble beach
+  k.sky(['#5db7ea','#7ec6ef','#a5d7f3'],40);k.clouds(r);
+  k.R(0,40,W,H-40,'#2a74ab');k.R(0,40,W,1,'#1f5f8f');
+  k.shim((x,y)=>y>41,'#8fd0f2',r,30);
+  for(let y=46;y<H;y++){const e=150-(y-46)*.55+Math.sin(y*.3)*3;k.R(0,y,e,1,(y>>2)%2?'#5cae55':'#54a24e');k.R(e,y,4,1,'#8a6a48');k.R(e+4,y,3,1,'#6b5036');if((y+tick)%3===0)k.R(e+7,y,3,1,'#e8f4fa')}
+  k.R(0,44,150,2,'#4f9a49');
+  k.E(106,74,16,5,'#76cc66');k.E(106,74,13,4,'#86d874');k.E(86,81,7,3,'#ecd9a0');k.flag(108,73,'#e2372b');
+  k.R(39,44,2,14,'#5a3d25');k.R(41,48,1,4,'#5a3d25');k.E(40,43,15,3,'#26502e');k.E(33,40,9,2,'#2f5f36');k.E(48,39,8,2,'#2f5f36');
+ },
+ (k,r)=>{ // tpc sawgrass
+  k.sky(['#7cc4ec','#9ad1f1','#c2e3f5'],42);k.clouds(r);
+  k.hill(42,1,.1,0,'#3f7a44');k.R(0,46,W,H-46,'#5aac53');k.stripes(48,'#5aac53','#52a04c');
+  for(const x of [12,40,70,166,184])k.palm(x,50);
+  k.E(110,80,70,20,'#2d7aa6');k.shim((x,y)=>((x-110)/70)**2+((y-80)/20)**2<1&&!(((x-112)/25)**2+((y-78)/9)**2<1),'#8fd0f2',r,24);
+  k.E(112,79,25,8,'#6b4a2a');k.E(112,78,23,7,'#7fd36e');k.E(112,78,19,5,'#8cdc7a');k.E(96,81,4,2,'#ecd9a0');k.flag(116,77,'#e2372b');
+  for(let i=0;i<34;i++)k.R(134+i,84+i*.6,3,1,'#c9b28a');
+ },
+ (k,r)=>{ // pinehurst
+  k.sky(['#8ccbee','#a6d7f2','#c6e5f6'],40);k.clouds(r);
+  k.R(0,40,W,H-40,'#d9c493');
+  for(let x=0;x<W;x+=8)k.tall(x+r()*5,48,16+(r()*12|0),'#2f5a32');
+  k.R(0,47,W,2,'#c8b27e');
+  for(let y=52;y<H;y++){const x0=40+Math.sin(y*.08)*8-(y-52)*.6,x1=150+(y-52)*.5;k.R(x0,y,x1-x0,1,(y>>1)%2?'#6fae5a':'#67a454')}
+  for(let i=0;i<70;i++){const x=r()*W,y=50+r()*58;const x0=40+Math.sin(y*.08)*8-(y-52)*.6,x1=150+(y-52)*.5;if(x>x0-2&&x<x1+2)continue;k.R(x,y,1,2,'#8a7a3a');k.R(x+1,y+1,1,1,'#a5934a')}
+  k.E(120,64,19,6,'#62b052');k.E(120,63,14,4,'#7fcf6a');k.flag(121,62,'#e2372b');
+ },
+ (k,r)=>{ // whistling straits
+  k.sky(['#7bbbe0','#9acbe8','#bcdcee'],34);k.clouds(r);
+  k.R(0,34,W,12,'#3f84ad');k.shim((x,y)=>y>34&&y<45,'#a6d6ef',r,18);
+  k.hill(44,3,.07,1,'#cdb57c');k.hill(50,2,.11,2,'#bca865');
+  for(let i=0;i<90;i++)k.R(r()*W,48+r()*60,1,2,i%2?'#a89a52':'#d6c48a');
+  for(let y=56;y<H;y++){const x0=58-(y-56)*.4,x1=168+(y-56)*.3;k.R(x0,y,x1-x0,1,(y>>1)%2?'#5cae55':'#54a24e')}
+  for(let i=0;i<22;i++){const x=r()*W,y=50+r()*56,rx=3+(r()*3|0),ry=1+(r()*2|0);k.E(x,y-1,rx+1,ry,'#9e8c50');k.E(x,y,rx,ry,'#f0e2b0')}
+  for(const [x,y] of [[20,60],[30,64],[178,58]]){k.R(x,y,4,2,'#f6f6f2');k.R(x+4,y,1,1,'#222');k.R(x,y+2,1,1,'#222');k.R(x+3,y+2,1,1,'#222')}
+  k.E(140,64,16,5,'#76cc66');k.E(140,64,12,3,'#86d874');k.flag(141,63,'#e2372b');
+ },
+ (k,r)=>{ // augusta national
+  k.sky(['#6fbfee','#8bcbf1','#aad9f4'],36);k.clouds(r);
+  k.R(0,36,W,18,'#1f4d2a');
+  for(let x=-2;x<W;x+=5)k.pine(x+r()*3,52,18+(r()*12|0),'#1f4d2a','#163b1f');
+  const az=['#e8579b','#f07ab3','#d63384','#ffffff','#f6a6c9'];
+  for(let i=0;i<70;i++)k.E(r()*W,48+r()*6,2+(r()*2|0),1+(r()*2|0),az[i%az.length]);
+  k.stripes(55,'#3f9b43','#38903d');
+  for(let x=0;x<W;x++)k.R(x,74+Math.sin(x*.05)*2,1,4,'#3a8bb8');
+  k.shim((x,y)=>Math.abs(y-(75+Math.sin(x*.05)*2))<2,'#9fd6f0',r,10);
+  k.R(68,70,24,1,'#a8a295');k.R(68,71,24,2,'#c9c3b6');k.R(70,73,3,4,'#b5afa2');k.R(87,73,3,4,'#b5afa2');
+  k.E(152,90,10,3,'#f4efe2');k.E(122,86,21,6,'#43b04a');k.E(122,85,16,4,'#5ccd60');k.flag(123,84,'#f2d21b');
+ }
+];
+const CV=[document.getElementById('bgA'),document.getElementById('bgB')];let front=0,course=-1;
+function paint(cv,i){const c=cv.getContext('2d');c.imageSmoothingEnabled=false;DRAW[i](kit(c),rng(i*7919+3))}
+function setCourse(i,label){
+  document.getElementById('now').textContent=label;
+  document.getElementById('depth').innerHTML=COURSES.map((n,k)=>`<li class="${k===i&&R&&!R.over?'on':k<i||(R&&R.over)?'done':''}"><i></i>${n}</li>`).join('');
+  if(i===course)return;course=i;const back=1-front;paint(CV[back],i);CV[back].style.opacity=1;CV[front].style.opacity=0;front=back;
+}
+if(!matchMedia('(prefers-reduced-motion: reduce)').matches)setInterval(()=>{tick++;if(course>=0)paint(CV[front],course)},450);
+
+// ---------- shot cam: swing + ball flight by tier ----------
+const SHOTS=[
+ {back:-.45,down:380,dur:1100,L:0,rest:84,cup:84,peak:0,putt:1,cap:'Rolled the putt in. The safe answer is a tap-in.'},
+ {back:-1.1,down:240,dur:700,L:110,rest:118,cup:118,peak:9,cap:'Chipped it close and it trickled in for par.'},
+ {back:-2.1,down:190,dur:950,L:126,rest:130,cup:136,peak:20,tracer:1,cap:'A crisp iron shot that stopped right by the pin. Birdie.'},
+ {back:-2.75,down:170,dur:1250,L:270,rest:270,cup:150,peak:36,tracer:1,drive:1},
+ {back:-2.75,down:170,dur:1300,L:134,rest:140,cup:140,peak:30,tracer:1,ace:1,cap:'Hole-in-one! Nobody else thought of that.'}];
+const SPLASH={back:-2.3,down:190,dur:800,L:96,rest:96,cup:136,peak:12,splash:1,cap:'Shanked it into the water. No points this hole.'};
+function line(c,x0,y0,x1,y1,col){x0=Math.round(x0);y0=Math.round(y0);x1=Math.round(x1);y1=Math.round(y1);c.fillStyle=col;const dx=Math.abs(x1-x0),dy=-Math.abs(y1-y0),sx=x0<x1?1:-1,sy=y0<y1?1:-1;let e=dx+dy;for(;;){c.fillRect(x0,y0,1,1);if(x0===x1&&y0===y1)break;const e2=2*e;if(e2>=dy){e+=dy;x0+=sx}if(e2<=dx){e+=dx;y0+=sy}}}
+function shotCam(cv,cap,ti,flagCol,timeout,miss){
+  const c=cv.getContext('2d'),S=miss?{...SHOTS[0],miss:1,cap:'Lipped out! That is the answer everybody gives.'}:ti>=0?SHOTS[ti]:SPLASH,K=kit(c),bx=25,by=39,gy=41;
+  const yards=290+Math.floor(Math.random()*70);
+  const capText=S.drive?`A ${yards}-yard bomb. Rare answers go long.`:timeout?'Rushed the shot as the clock ran out. Splash.':S.cap;
+  const ease=p=>1-(1-p)**2,cl=p=>Math.max(0,Math.min(1,p));
+  const tImp=250+650+S.down,tLand=tImp+S.dur,tRest=tLand+(S.rest!==S.L&&!S.putt?450:0),total=tRest+1300;
+  const pEnd=S.miss?S.cup+10:S.cup;
+  const pos=u=>{if(!S.putt)return [bx+(S.L-bx)*u,by-S.peak*4*u*(1-u)];const x=bx+(pEnd-bx)*ease(u);return [x,by-(S.miss&&x>S.cup-2&&x<S.cup+4?2:0)]};
+  const r0=rng(7);const parts=Array.from({length:30},()=>[(r0()-.5)*70,40+r0()*55,['#e2372b','#f2d21b','#ffffff','#2b7bd1','#7fd36e'][Math.floor(r0()*5)]]);
+  function theta(t){
+    const fol=S.putt?.45:-S.back*.85;
+    if(t<250)return 0;
+    if(t<900)return S.back*ease((t-250)/650);
+    if(t<tImp){const p=(t-900)/S.down;return S.back*(1-p*p)}
+    return fol*ease(cl((t-tImp)/300));
+  }
+  function draw(t){
+    K.R(0,0,160,48,'#8fd0f2');K.R(0,18,160,12,'#b6e2f7');
+    for(let x=0;x<160;x+=6)K.E(x+3,31,4,2,'#2f6e33');K.R(0,31,160,10,'#2f6e33');
+    for(let x=0;x<160;x+=8){K.R(x,gy,4,7,'#4fa64a');K.R(x+4,gy,4,7,'#479a43')}
+    if(S.splash||ti>=1&&ti<=2)K.R(84,gy,24,3,'#2d7aa6');
+    K.R(S.cup-14,gy,29,2,'#7fd36e');K.R(S.cup,gy-14,1,14,'#ffffff');K.R(S.cup+1,gy-14,5,2,flagCol);K.R(S.cup+1,gy-12,3,1,flagCol);K.R(S.cup-1,gy,3,1,'#14201a');
+    // golfer, face-on
+    const th=theta(t),px=24,py=26;
+    K.R(20,40,3,1,'#222');K.R(25,40,3,1,'#222');K.R(21,33,2,7,'#2b3a55');K.R(25,33,2,7,'#2b3a55');
+    K.R(20,25,8,8,'#d8342a');K.R(22,19,4,5,'#f1c27d');K.R(21,18,6,2,'#1d4f2e');K.R(26,19,2,1,'#1d4f2e');
+    const hx=px+Math.sin(th)*6,hy=py+Math.cos(th)*6,cx2=hx+Math.sin(th)*(S.putt?8:9),cy2=hy+Math.cos(th)*(S.putt?8:9);
+    line(c,px-1,py,hx,hy,'#f1c27d');line(c,px+1,py,hx,hy,'#f1c27d');line(c,hx,hy,cx2,cy2,'#c9ced2');K.R(cx2-1,cy2,2,1,'#4a4f55');
+    // ball
+    if(t<tImp){K.R(bx,by,2,2,'#ffffff');return}
+    const u=cl((t-tImp)/S.dur);
+    if(S.tracer)for(let k=0;k<u;k+=.012){const [x,y]=pos(k);if(x<160)K.R(x,y,1,1,'#fff4a8')}
+    let x,y,inCup=false;
+    if(t<tLand)[x,y]=pos(u);
+    else if(t<tRest){x=S.L+(S.rest-S.L)*ease((t-tLand)/(tRest-tLand));y=by}
+    else{x=S.putt?pEnd:S.rest;y=by;inCup=x===S.cup}
+    if(!inCup&&!(S.splash&&t>=tLand)&&x<160)K.R(x,y,2,2,'#ffffff');
+    const s=(t-(S.splash?tLand:tRest))/1000;
+    if(s>0&&(S.splash||S.ace)){
+      const n=S.splash?12:30,ox=S.splash?S.L:S.cup;
+      for(let i=0;i<n;i++){const [vx,vy,col]=parts[i];const qx=ox+vx*s*(S.splash?.4:1),qy=gy-1-(vy*(S.splash?.6:1))*s+70*s*s;if(qy<gy+1)K.R(qx,qy,1,1,S.splash?'#d6eef9':col)}
+    }
+  }
+  cap.textContent='';
+  const t0=performance.now();let shown=false;
+  if(matchMedia('(prefers-reduced-motion: reduce)').matches){draw(total);cap.textContent=capText;return}
+  (function frame(now){if(!cv.isConnected)return;const t=now-t0;draw(t);if(!shown&&t>=tRest){cap.textContent=capText;shown=true}if(t<total)requestAnimationFrame(frame)})(t0);
+}
+
+// ---------- game ----------
+let tmr=null;const LIMIT=25000;
+function clock(){
+  const left=Math.max(0,R.deadline-Date.now()),bar=G.querySelector('#tb');
+  if(!bar){clearInterval(tmr);return}
+  bar.style.width=(left/LIMIT*100)+'%';G.querySelector('#ts').textContent=Math.ceil(left/1000);
+  G.querySelector('.clock').classList.toggle('low',left<=5000);
+  if(left<=0){clearInterval(tmr);R.cards[R.i]={guess:'',ans:null,p:null,timeout:1};result()}
+}
+let DAY=null;// today's researched round from days/YYYY-MM-DD.json
+function dailyHoles(){
+  if(DAY)return DAY.ids.slice();
+  const f=FEATURED[today];
+  if(f){const ids=f.map(q=>P.findIndex(p=>p.q===q));if(ids.length===7&&ids.every(i=>i>=0))return ids}
+  return pick(rng(h));
+}
+function toCard(){if(innerWidth<=860){const r=G.getBoundingClientRect();if(r.top<0||r.top>innerHeight*.35)G.scrollIntoView({block:'start'})}}
+function home(){
+  const todays=dailyHoles(),done=S.daily&&S.daily.date===today&&String(S.daily.holes)===String(todays);
+  R=null;setCourse(0,'Clubhouse · ready to tee off');
+  G.innerHTML=`<div class="top"><span>Daily round #${dayNo}</span><span>Streak ${S.streak&&S.last>=yest?S.streak:0}</span></div>
+  <div class="home"><p class="big" style="margin:18px 0 4px">Tee off.</p>
+  ${DAY?`<p class="lvl"><b>${esc(DAY.level||'Today')}</b> · ${DAY.hard} of 7 holes are hard · ${DAY.answers.toLocaleString()} answers on today's card</p>`:''}
+  <p style="margin:0;color:var(--mute)">Seven holes of golf trivia, 25 seconds a hole, one mulligan. Each hole moves you to a deeper course, from your local muni to Augusta National.</p>
+  <div class="spacer"></div>
+  <button class="btn" id="bd">${done?'See today\'s scorecard':'Play the daily round'}</button>
+  <button class="btn alt" id="bu">Play unlimited</button></div>
+  <div class="spacer"></div>
+  <div class="stats" style="margin-top:18px"><div><b>${S.played||0}</b>Rounds played</div><div><b>${S.best||0}</b>Best round</div><div><b>${S.aces||0}</b>Holes-in-one</div></div>`;
+  G.querySelector('#bd').onclick=()=>done?end(S.daily.cards,'daily',S.daily.holes):start('daily');
+  G.querySelector('#bu').onclick=()=>start('unlimited');
+}
+function start(mode){
+  R={mode,holes:mode==='daily'?dailyHoles():pick(Math.random),i:0,mull:1,cards:[],deadline:0};
+  hole();
+}
+function pips(){return `<div class="pips">${R.holes.map((_,k)=>`<i class="pip ${k<R.i||(k===R.i&&R.cards[k])?'on':''}"></i>`).join('')}</div>`}
+function hole(msg){
+  const pr=P[R.holes[R.i]];
+  if(!R.deadline)R.deadline=Date.now()+LIMIT;
+  setCourse(R.i,`Hole ${R.i+1} · ${COURSES[R.i]}`);
+  G.innerHTML=`<div class="top"><span>${R.mode==='daily'?'Daily #'+dayNo:'Unlimited'} · Hole ${R.i+1} of 7</span>${pips()}</div>
+  <div class="clock"><div class="timer"><i id="tb"></i></div><span><span id="ts">25</span>s</span></div>
+  ${pr.hard?'<span class="hard">Hard hole</span>':''}<h2 class="q">${esc(pr.q)}</h2>
+  <form class="row" id="f"><input class="inp" id="g" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="Your answer" placeholder="Your answer"><button class="btn">Swing</button></form>
+  <div class="note" id="n">${msg||`Mulligans left: ${R.mull}`}</div>`;
+  const inp=G.querySelector('#g');inp.focus({preventScroll:true});
+  clearInterval(tmr);tmr=setInterval(clock,100);clock();toCard();
+  G.querySelector('#f').onsubmit=e=>{e.preventDefault();const v=inp.value.trim();if(!v)return;
+    const m=match(pr,v);
+    if(!m&&R.mull>0){R.mull--;hole(`<span class="warn">"${esc(v)}" isn't on the card. Mulligan used, keep going.</span>`);return}
+    clearInterval(tmr);
+    R.cards[R.i]={guess:v,ans:m?m.x.n:null,p:m?m.x.p:null,fixed:m?m.fixed:false};result();
+  };
+}
+function result(){
+  const pr=P[R.holes[R.i]],c=R.cards[R.i],t=c.ans?tierOf(pr,c.ans):OOB;
+  let rows=pr.list.slice(0,5);const mine=pr.list.find(x=>x.n===c.ans);if(mine&&!rows.includes(mine))rows=rows.concat(mine);
+  const max=pr.list[0].p;
+  const head=c.timeout?'Time\'s up':c.ans?esc(c.ans):'"'+esc(c.guess)+'"';
+  const why=c.timeout?'The 25-second clock ran out, so no points this hole.':c.ans?`About ${c.p<1?c.p:Math.round(c.p)}% of players give this answer.`:'Not on the card, so no points this hole.';
+  G.innerHTML=`<div class="top"><span>Hole ${R.i+1} of 7 · ${COURSES[R.i]}</span>${pips()}</div>
+  <canvas class="cam" id="cam" width="160" height="48" aria-hidden="true"></canvas>
+  <p class="cap" id="cap" aria-live="polite"></p>
+  <div class="res"><h3>${head}</h3>
+  <span class="chip" style="background:${t.c}">${t.n} · +${t.pts}</span>${c.fixed?`<span class="fix">Autocorrected from "${esc(c.guess)}"</span>`:''}
+  <p class="note" style="margin-top:10px">${why}</p>
+  <div class="bars">${rows.map(x=>`<div class="bar ${x===mine?'me':''}"><div class="t"><i class="f" style="width:${Math.max(2,x.p/max*100)}%"></i><span>${esc(x.n)}</span></div><span class="p">${x.p<1?x.p:Math.round(x.p)}%</span></div>`).join('')}</div>
+  <p class="note" style="margin:0">${pr.list.length} answers on the card.</p></div>
+  <div class="spacer"></div>
+  <div class="row" style="margin-top:16px"><button class="btn" id="nx">${R.i<6?`On to ${COURSES[R.i+1]}`:'See scorecard'}</button></div>`;
+  shotCam(G.querySelector('#cam'),G.querySelector('#cap'),c.ans?T.indexOf(t):-1,R.i===6?'#f2d21b':'#e2372b',!!c.timeout,mine===pr.list[0]);
+  toCard();
+  const b=G.querySelector('#nx');b.focus({preventScroll:true});
+  b.onclick=()=>{if(R.i<6){R.i++;R.deadline=0;hole()}else finish()};
+}
+function finish(){
+  const score=R.cards.reduce((s,c,k)=>s+(c.ans?tierOf(P[R.holes[k]],c.ans).pts:0),0);
+  S.played=(S.played||0)+1;S.best=Math.max(S.best||0,score);S.aces=(S.aces||0)+R.cards.filter((c,k)=>c.ans&&tierOf(P[R.holes[k]],c.ans).pts===100).length;
+  if(R.mode==='daily'){S.streak=S.last===today?(S.streak||1):S.last===yest?(S.streak||0)+1:1;S.last=today;S.daily={date:today,cards:R.cards,holes:R.holes}}
+  save();end(R.cards,R.mode,R.holes);
+}
+// simulated field: players pick answers in proportion to popularity, and 12% miss
+function field(holes){
+  const r=rng(holes.reduce((a,b)=>a*31+b+1,7)),N=20000,out=new Array(N);
+  const miss=holes.map(i=>P[i].hard?.3:.12);
+  const cum=holes.map(i=>{const l=P[i].list,tot=l.reduce((s,x)=>s+x.p,0);let a=0;return l.map(x=>(a+=x.p/tot,[a,T[x.t].pts]))});
+  for(let n=0;n<N;n++){let s=0;for(let h2=0;h2<cum.length;h2++){const cu=cum[h2];if(r()<miss[h2])continue;const v=r();let lo=0,hi=cu.length-1;while(lo<hi){const m=(lo+hi)>>1;if(cu[m][0]>=v)hi=m;else lo=m+1}s+=cu[lo][1]}out[n]=s}
+  return out;
+}
+const SHORT=['Muni','St Andrews','Pebble','Sawgrass','Pinehurst','Whistling','Augusta'];
+const MARK={'Hole-in-one':'ace','Eagle':'eag','Birdie':'bird','Par':'par','Bogey':'bog','Out of bounds':'ob'};
+function end(cards,mode,holes){
+  R=R||{};R.over=1;setCourse(6,'Round complete · Augusta National');
+  const ts=cards.map((c,k)=>c.ans?tierOf(P[holes[k]],c.ans):OOB),score=ts.reduce((s,t)=>s+t.pts,0);
+  const F=field(holes),lt=F.filter(s=>s<score).length,eq=F.filter(s=>s===score).length;
+  let pct=(lt+eq/2)/F.length*100;const pctTxt=pct>=99?Math.min(99.9,pct).toFixed(1):Math.max(1,Math.round(pct));
+  const bins=new Array(14).fill(0);F.forEach(s=>bins[Math.min(13,Math.floor(s/50))]++);const bmax=Math.max(...bins),mine=Math.min(13,Math.floor(score/50));
+  const share=`Deep Rough ${mode==='daily'?'#'+dayNo:'(unlimited)'} · ${score}/700\n${ts.map(t=>t.e).join('')}\nBetter than ${pctTxt}% of players`;
+  const ans=c=>esc(c.ans||c.guess||'Time ran out');
+  G.innerHTML=`<div class="top"><span>${mode==='daily'?'Daily #'+dayNo+' scorecard':'Unlimited scorecard'}</span><span>${mode==='daily'?'Streak '+(S.streak||1):''}</span></div>
+  <div class="sc"><div class="sch"><span>Deep Rough Golf Club</span><span>${mode==='daily'?'Daily round #'+dayNo:'Unlimited round'} · ${today}</span></div><div class="scroll"><table>
+    <tr class="hn"><th>Hole</th>${holes.map((_,k)=>`<th>${k+1}</th>`).join('')}<th>Total</th></tr>
+    <tr class="cs"><th>Course</th>${SHORT.map(n=>`<td>${n}</td>`).join('')}<td></td></tr>
+    <tr class="an"><th>Answer</th>${cards.map(c=>`<td title="${ans(c)}">${ans(c)}</td>`).join('')}<td></td></tr>
+    <tr class="mk"><th>Score</th>${ts.map(t=>`<td><span class="m ${MARK[t.n]}">${t.pts}</span></td>`).join('')}<td class="tot">${score}</td></tr>
+  </table></div>
+  <div class="leg"><span><i class="m ace"></i>Ace</span><span><i class="m eag"></i>Eagle</span><span><i class="m bird"></i>Birdie</span><span><i class="m par"></i>Par</span><span><i class="m bog"></i>Bogey</span><span><i class="m ob"></i>OB</span></div></div>
+  <div class="beat">
+    <div class="ring" style="--p:${Math.min(100,pct)}"><b>${pctTxt}%</b></div>
+    <div><p class="bt">Better than ${pctTxt}% of players</p><p class="note" style="margin:2px 0 0">Compared with 20,000 simulated rounds of these same seven holes.</p></div>
+  </div>
+  <div class="hist" aria-label="Score distribution of other players">${bins.map((b,i)=>`<i class="${i===mine?'me':''}" style="height:${Math.max(3,b/bmax*100)}%"></i>`).join('')}</div>
+  <div class="hx"><span>0</span><span>350</span><span>700</span></div>
+  <div class="spacer"></div>
+  <div class="row" style="margin-top:14px"><button class="btn" id="cp">Copy result</button><button class="btn alt" id="ag">${mode==='daily'?'Play unlimited':'Play again'}</button><button class="btn alt" id="hm">Home</button></div>
+  <div class="note" id="cn">${mode==='daily'?'A new daily round starts at midnight.':''}</div>`;
+  G.querySelector('#cp').onclick=async()=>{const n=G.querySelector('#cn');try{if(!navigator.clipboard)throw 0;await Promise.race([navigator.clipboard.writeText(share),new Promise((_,j)=>setTimeout(()=>j(0),1500))]);n.textContent='Copied. Paste it anywhere.'}catch(e){n.innerHTML=`<textarea class="inp" rows="3" style="width:100%" readonly>${esc(share)}</textarea>`;n.querySelector('textarea').select()}};
+  G.querySelector('#ag').onclick=()=>start('unlimited');
+  G.querySelector('#hm').onclick=home;
+  toCard();
+}
+
+document.getElementById('tierlist').innerHTML=T.slice().reverse().concat([{...OOB,d:'not on the card'}]).map(t=>`<div class="tr"><span class="n">${t.n}<br><small style="margin:0;font:400 13px Inter">${t.d}</small></span><span class="b" style="background:${t.c};width:${t.pts||3}%"></span><span class="v">${t.pts} pts</span></div>`).join('');
+(async()=>{
+  try{
+    const res=await fetch('days/'+today+'.json',{cache:'no-store'});
+    if(res.ok){
+      const d=await res.json();
+      const ps=(d.prompts||[]).filter(p=>p&&p.q&&p.a).slice(0,7).map(p=>prep({q:String(p.q),hard:p.hard?1:0,people:p.people?1:0,a:p.a}));
+      if(ps.length===7&&ps.every(p=>p.list.length>0)){
+        ps.sort((x,y)=>(x.hard?1:0)-(y.hard?1:0));
+        const ids=ps.map(p=>{const k=P.findIndex(o=>o.q===p.q);if(k>=0){P[k]=p;return k}P.push(p);return P.length-1});
+        DAY={ids,level:String(d.difficulty||''),hard:ps.filter(p=>p.hard).length,answers:ps.reduce((n,p)=>n+p.list.length,0)};
+      }
+    }
+  }catch(e){}
+  home();
+})();
+}
+</script>
+</body>
+</html>
